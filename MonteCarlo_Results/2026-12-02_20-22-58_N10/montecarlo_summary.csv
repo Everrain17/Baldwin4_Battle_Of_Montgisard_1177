@@ -1,0 +1,13 @@
+﻿Weather;Iterations;Outcome;Count;ProbabilityPct;CI95_LowPct;CI95_HighPct;CrusaderDead_Mean;CrusaderDead_StdDev;CrusaderDead_Median;AyyubidTotalDead_Mean;AyyubidTotalDead_StdDev;AyyubidTotalDead_Median;AyyubidCombat_Mean;AyyubidCrush_Mean;AyyubidDrowned_Mean;AyyubidCold_Mean
+AutumnRain;5;SaladinFled_Historical;2;40.00;0.00;82.94;257.0;32.0;257;11653;158;11605;660;7664;1287;2042
+AutumnRain;5;SaladinKilled_TotalRout;3;60.00;17.06;100.00;257.0;32.0;257;11653;158;11605;660;7664;1287;2042
+AutumnRain;5;BaldwinKilled_CrusaderLoss;0;0.00;0.00;0.00;257.0;32.0;257;11653;158;11605;660;7664;1287;2042
+AutumnRain;5;BothKilled_MutualAttrition;0;0.00;0.00;0.00;257.0;32.0;257;11653;158;11605;660;7664;1287;2042
+AutumnRain;5;CrusadersReachedRamla;0;0.00;0.00;0.00;257.0;32.0;257;11653;158;11605;660;7664;1287;2042
+AutumnRain;5;SaladinReachedRamla;0;0.00;0.00;0.00;257.0;32.0;257;11653;158;11605;660;7664;1287;2042
+Clear;5;SaladinFled_Historical;3;60.00;17.06;100.00;224.4;85.5;205;9881;500;10170;601;8067;1213;0
+Clear;5;SaladinKilled_TotalRout;1;20.00;0.00;55.06;224.4;85.5;205;9881;500;10170;601;8067;1213;0
+Clear;5;BaldwinKilled_CrusaderLoss;1;20.00;0.00;55.06;224.4;85.5;205;9881;500;10170;601;8067;1213;0
+Clear;5;BothKilled_MutualAttrition;0;0.00;0.00;0.00;224.4;85.5;205;9881;500;10170;601;8067;1213;0
+Clear;5;CrusadersReachedRamla;0;0.00;0.00;0.00;224.4;85.5;205;9881;500;10170;601;8067;1213;0
+Clear;5;SaladinReachedRamla;0;0.00;0.00;0.00;224.4;85.5;205;9881;500;10170;601;8067;1213;0

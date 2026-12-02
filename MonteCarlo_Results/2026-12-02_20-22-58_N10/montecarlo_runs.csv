@@ -1,0 +1,11 @@
+﻿RunId;Seed;Weather;Outcome;DurationMinutes;CrusadersAlive;CrusadersCombatDead;CrusadersEnvDead;AyyubidsAlive;AyyubidsCombatDead;AyyubidsCrushDead;AyyubidsDrowned;AyyubidsColdDead;BaldwinSurvived;SaladinSurvived
+1;1177;AutumnRain;SaladinKilled_TotalRout;141.2;3374;232;0;8825;648;7545;1311;1972;1;0
+2;1178;AutumnRain;SaladinFled_Historical;147.1;3349;256;1;8696;675;7644;1320;1966;1;1
+3;1179;AutumnRain;SaladinKilled_TotalRout;163.2;3305;294;7;8352;713;7557;1311;2368;1;0
+4;1180;AutumnRain;SaladinFled_Historical;143.2;3393;211;2;8670;588;7831;1244;1968;1;0
+5;1181;AutumnRain;SaladinKilled_TotalRout;145.4;3324;280;2;8697;675;7744;1249;1936;1;0
+6;1177;Clear;SaladinFled_Historical;145.4;3416;190;0;10031;647;8344;1279;0;1;0
+7;1178;Clear;SaladinKilled_TotalRout;105.9;3508;98;0;11380;407;7505;1009;0;1;0
+8;1179;Clear;BaldwinKilled_CrusaderLoss;151.7;3254;342;10;10115;684;8138;1364;0;0;1
+9;1180;Clear;SaladinFled_Historical;138.4;3329;277;0;10131;683;8266;1221;0;1;1
+10;1181;Clear;SaladinFled_Historical;128.1;3401;205;0;10441;586;8080;1194;0;1;1
