@@ -12,7 +12,7 @@ public class CombatSystem
         _rng = new Random(seed + 777);
     }
 
-    public void Update(List<Agent> agents, SpatialGrid grid, List<BattleEvent> events, float dt)
+    public void Update(List<Agent> agents, SpatialGrid grid, List<BattleEvent> events, ScenarioConfig config, float dt)
     {
         for (int i = 0; i < agents.Count; i++)
         {
@@ -35,7 +35,7 @@ public class CombatSystem
                     var victim = _neighbors[j];
                     if (victim.Faction == attacker.Faction || !victim.IsAlive) continue;
 
-                    ResolveStrike(attacker, victim, events);
+                    ResolveStrike(attacker, victim, events, config);
                     hits++;
                 }
 
@@ -52,7 +52,7 @@ public class CombatSystem
             Agent? target = FindClosestEnemy(attacker, _neighbors);
             if (target == null) continue;
 
-            ResolveStrike(attacker, target, events);
+            ResolveStrike(attacker, target, events, config);
             attacker.AttackTimer = attacker.Stats.AttackCooldown * (0.85f + (float)_rng.NextDouble() * 0.3f);
         }
     }
@@ -78,7 +78,7 @@ public class CombatSystem
         return closest;
     }
 
-    private void ResolveStrike(Agent attacker, Agent target, List<BattleEvent> events)
+    private void ResolveStrike(Agent attacker, Agent target, List<BattleEvent> events, ScenarioConfig config)
     {
         float speedRatio = Math.Clamp(attacker.Velocity.Length() / MathF.Max(1f, attacker.Stats.BaseSpeed), 0f, 1.5f);
         float chargeFactor = 1f + MathF.Max(0f, speedRatio - 0.45f) * (attacker.Stats.ChargeMultiplier - 1f);
@@ -92,7 +92,12 @@ public class CombatSystem
 
         bool wasAlive = target.IsAlive;
         target.CurrentHp -= damage;
-        target.CurrentMorale -= damage * 0.35f;
+
+        float resilience = target.Faction == Faction.Crusaders
+            ? MathF.Max(0.15f, config.CrusaderMoraleResilience)
+            : MathF.Max(0.15f, config.AyyubidMoraleResilience);
+
+        target.CurrentMorale -= (damage * 0.35f) / resilience;
 
         if (wasAlive && !target.IsAlive)
         {

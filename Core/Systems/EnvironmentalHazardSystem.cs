@@ -50,20 +50,16 @@ public class EnvironmentalHazardSystem
                     }
                 }
 
-                // 2. Переохлаждение и утомление в осенний ливень
-                if (isRain)
+                // 2. Переохлаждение и утомление в зависимости от температуры воздуха и влажности
+                float coldFactor = MathF.Max(0f, (16f - config.AmbientTemperatureCelsius) / 8f); // При +8°C = 1.0x, при 0°C = 2.0x, выше +16°C = 0
+                if (coldFactor > 0.01f)
                 {
                     float coldVulnerability = 1.25f - agent.Stats.ArmorProtection;
-                    float wetMult = (inDeepWater || inShallowOrBank) ? 2.4f : 1.0f;
-                    float coldDamage = 1.85f * coldVulnerability * wetMult * dt;
-
-                    agent.CurrentHp -= coldDamage;
-                    if (!agent.IsAlive)
-                    {
-                        agent.CauseOfDeath = DeathCause.Hypothermia;
-                        continue;
-                    }
+                    float wetMult = (isRain || inDeepWater || inShallowOrBank) ? 2.4f : 1.0f;
+                    agent.CurrentHp -= 1.85f * coldFactor * coldVulnerability * wetMult * dt;
+                    if (!agent.IsAlive) { agent.CauseOfDeath = DeathCause.Hypothermia; continue; }
                 }
+
 
                 // 3. Давка в самых узких местах
                 if (crowdPressureMass > CriticalMassThreshold)

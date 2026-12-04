@@ -16,10 +16,25 @@ public class ScenarioSetupScreen
         public int MaxValue { get; init; } = 50000;
     }
 
+    private class SliderField
+    {
+        public string Label { get; init; } = "";
+        public string Unit { get; init; } = "";
+        public string Format { get; init; } = "F2";
+        public Func<ScenarioConfig, float> Getter { get; init; } = null!;
+        public Action<ScenarioConfig, float> Setter { get; init; } = null!;
+        public float MinValue { get; init; }
+        public float MaxValue { get; init; }
+    }
+
+    private int _activeTab;
     private readonly NumericField _seedField;
     private readonly List<NumericField> _crusaderFields;
     private readonly List<NumericField> _ayyubidFields;
+    private readonly List<SliderField> _physicsSliders;
+
     private NumericField? _focusedField;
+    private SliderField? _draggingSlider;
     private bool _weatherDropdownOpen;
 
     public ScenarioSetupScreen(ScenarioConfig config)
@@ -52,6 +67,16 @@ public class ScenarioSetupScreen
             new() { Label = "Повозки обоза:", Getter = c => c.BaggageTrainCount, Setter = (c, v) => c.BaggageTrainCount = v, Step = 50 }
         };
 
+        _physicsSliders = new List<SliderField>
+        {
+            new() { Label = "Стойкость морали крестоносцев:", Unit = "x", Format = "F2", Getter = c => c.CrusaderMoraleResilience, Setter = (c, v) => c.CrusaderMoraleResilience = v, MinValue = 0.2f, MaxValue = 2.5f },
+            new() { Label = "Стойкость морали Айюбидов:", Unit = "x", Format = "F2", Getter = c => c.AyyubidMoraleResilience, Setter = (c, v) => c.AyyubidMoraleResilience = v, MinValue = 0.2f, MaxValue = 2.5f },
+            new() { Label = "Температура воздуха:", Unit = " °C", Format = "F1", Getter = c => c.AmbientTemperatureCelsius, Setter = (c, v) => c.AmbientTemperatureCelsius = v, MinValue = -5.0f, MaxValue = 35.0f },
+            new() { Label = "Задержка реакции колонны Саладина:", Unit = " с", Format = "F1", Getter = c => c.CommandDelaySeconds, Setter = (c, v) => c.CommandDelaySeconds = v, MinValue = 0.0f, MaxValue = 8.0f },
+            new() { Label = "Скорость переправы через вади:", Unit = "x", Format = "F2", Getter = c => c.RiverCrossingPenalty, Setter = (c, v) => c.RiverCrossingPenalty = v, MinValue = 0.15f, MaxValue = 1.0f },
+            new() { Label = "Растянутость походной колонны:", Unit = " px", Format = "F0", Getter = c => c.ColumnStretchLength, Setter = (c, v) => c.ColumnStretchLength = v, MinValue = 400f, MaxValue = 1500f }
+        };
+
         SyncBuffersFromConfig(config);
     }
 
@@ -62,10 +87,6 @@ public class ScenarioSetupScreen
         foreach (var f in _ayyubidFields) f.Buffer = f.Getter(config).ToString();
     }
 
-    /// <summary>
-    /// Отрисовывает и обновляет штабное окно настройки сценария.
-    /// Возвращает: 1 = нажата «ОК» (запустить новый бой), -1 = нажата «X» (закрыть и продолжить бой), 0 = окно открыто.
-    /// </summary>
     public int UpdateAndDraw(Font font, ScenarioConfig config, bool canClose)
     {
         int screenW = Raylib.GetScreenWidth();
@@ -74,7 +95,7 @@ public class ScenarioSetupScreen
         Raylib.DrawRectangle(0, 0, screenW, screenH, new Color((byte)14, (byte)16, (byte)22, (byte)215));
 
         const int panelW = 940;
-        const int panelH = 640;
+        const int panelH = 660;
         int panelX = (screenW - panelW) / 2;
         int panelY = (screenH - panelH) / 2;
 
@@ -83,8 +104,11 @@ public class ScenarioSetupScreen
 
         Vector2 mouse = Raylib.GetMousePosition();
         bool leftClick = Raylib.IsMouseButtonPressed(MouseButton.Left);
+        bool leftDown = Raylib.IsMouseButtonDown(MouseButton.Left);
 
-        // Кнопка закрытия [X] в правом верхнем углу (доступна, когда окно открыто по [F1] во время боя)
+        if (!leftDown)
+            _draggingSlider = null;
+
         if (canClose)
         {
             Rectangle closeBtn = new(panelX + panelW - 44, panelY + 12, 32, 32);
@@ -97,100 +121,34 @@ public class ScenarioSetupScreen
                 return -1;
         }
 
-        // 1. Статичный исторический заголовок
         string title = "БИТВА ПРИ МОНЖИЗАРЕ";
         string subtitle = "25 ноября 1177 года, 14:00";
 
         Vector2 titleSize = Raylib.MeasureTextEx(font, title, 30, 1);
         Vector2 subSize = Raylib.MeasureTextEx(font, subtitle, 20, 1);
 
-        Raylib.DrawTextEx(font, title, new Vector2(panelX + (panelW - titleSize.X) / 2f, panelY + 22), 30, 1, Color.Gold);
-        Raylib.DrawTextEx(font, subtitle, new Vector2(panelX + (panelW - subSize.X) / 2f, panelY + 58), 20, 1, Color.LightGray);
+        Raylib.DrawTextEx(font, title, new Vector2(panelX + (panelW - titleSize.X) / 2f, panelY + 18), 30, 1, Color.Gold);
+        Raylib.DrawTextEx(font, subtitle, new Vector2(panelX + (panelW - subSize.X) / 2f, panelY + 52), 20, 1, Color.LightGray);
 
-        Raylib.DrawLine(panelX + 30, panelY + 90, panelX + panelW - 30, panelY + 90, new Color((byte)75, (byte)80, (byte)95, (byte)200));
+        int tabY = panelY + 86;
+        Rectangle tab0 = new(panelX + 36, tabY, 425, 36);
+        Rectangle tab1 = new(panelX + 479, tabY, 425, 36);
 
-        // Обработка ввода цифр с клавиатуры для активного поля
-        if (_focusedField != null)
-        {
-            int maxLen = _focusedField == _seedField ? 9 : 6;
-            int key = Raylib.GetCharPressed();
-            while (key > 0)
-            {
-                if (key >= '0' && key <= '9' && _focusedField.Buffer.Length < maxLen)
-                {
-                    if (_focusedField.Buffer == "0") _focusedField.Buffer = "";
-                    _focusedField.Buffer += (char)key;
-                    ApplyBufferToConfig(_focusedField, config);
-                }
-                key = Raylib.GetCharPressed();
-            }
-
-            if (Raylib.IsKeyPressed(KeyboardKey.Backspace) && _focusedField.Buffer.Length > 0)
-            {
-                _focusedField.Buffer = _focusedField.Buffer[..^1];
-                ApplyBufferToConfig(_focusedField, config);
-            }
-        }
-
-        // Поле ввода Seed (сида) в верхней строке справа от выбора погоды
-        int topControlsY = panelY + 106;
-        int seedX = panelX + 585;
-        Raylib.DrawTextEx(font, "Seed (сид):", new Vector2(seedX, topControlsY + 8), 19, 1, Color.White);
-
-        Rectangle seedBox = new(seedX + 115, topControlsY, 135, 36);
-        bool seedFocused = _focusedField == _seedField;
-        bool hoverSeed = Raylib.CheckCollisionPointRec(mouse, seedBox);
-
-        Raylib.DrawRectangleRec(seedBox, seedFocused ? new Color((byte)48, (byte)55, (byte)72, (byte)255) : new Color((byte)32, (byte)35, (byte)44, (byte)255));
-        Raylib.DrawRectangleLinesEx(seedBox, 1.5f, seedFocused ? Color.Gold : (hoverSeed ? Color.SkyBlue : Color.Gray));
-        string seedDisplay = seedFocused ? $"{_seedField.Buffer}_" : _seedField.Buffer;
-        Raylib.DrawTextEx(font, seedDisplay, new Vector2(seedBox.X + 12, seedBox.Y + 8), 18, 1, Color.White);
+        DrawTabButton(font, tab0, "1. Состав войск и погода", _activeTab == 0, mouse);
+        DrawTabButton(font, tab1, "2. Физика, мораль и климат", _activeTab == 1, mouse);
 
         if (leftClick && !_weatherDropdownOpen)
         {
-            if (hoverSeed)
-            {
-                _focusedField = _seedField;
-            }
-            else if (seedFocused)
-            {
-                if (string.IsNullOrWhiteSpace(_seedField.Buffer)) _seedField.Buffer = "1177";
-                ApplyBufferToConfig(_seedField, config);
-                _focusedField = null;
-            }
+            if (Raylib.CheckCollisionPointRec(mouse, tab0)) { _activeTab = 0; _focusedField = null; }
+            else if (Raylib.CheckCollisionPointRec(mouse, tab1)) { _activeTab = 1; _focusedField = null; }
         }
 
-        // 2. ДВА СТОЛБЦА ВОЙСК (Слева: Балдуин IV, Справа: Саладин)
-        int colStartY = panelY + 165;
-        int leftColX = panelX + 36;
-        int rightColX = panelX + panelW / 2 + 20;
+        if (_activeTab == 0)
+            DrawArmiesTab(font, config, panelX, panelY, panelW, mouse, leftClick);
+        else
+            DrawPhysicsTab(font, config, panelX, panelY, panelW, mouse, leftClick, leftDown);
 
-        Raylib.DrawTextEx(font, "АРМИЯ БАЛДУИНА IV (Крестоносцы)", new Vector2(leftColX, colStartY), 19, 1, new Color((byte)255, (byte)115, (byte)115, (byte)255));
-        Raylib.DrawTextEx(font, "АРМИЯ САЛАДИНА (Айюбиды)", new Vector2(rightColX, colStartY), 19, 1, new Color((byte)115, (byte)235, (byte)155, (byte)255));
-
-        int crusaderTotal = 1; // +1 за самого короля Балдуина IV
-        for (int i = 0; i < _crusaderFields.Count; i++)
-        {
-            int rowY = colStartY + 36 + i * 46;
-            DrawNumericRow(font, _crusaderFields[i], config, leftColX, rowY, mouse, leftClick && !_weatherDropdownOpen);
-            crusaderTotal += _crusaderFields[i].Getter(config);
-        }
-
-        int ayyubidTotal = 1; // +1 за самого султана Саладина
-        for (int i = 0; i < _ayyubidFields.Count; i++)
-        {
-            int rowY = colStartY + 36 + i * 46;
-            DrawNumericRow(font, _ayyubidFields[i], config, rightColX, rowY, mouse, leftClick && !_weatherDropdownOpen);
-            ayyubidTotal += _ayyubidFields[i].Getter(config);
-        }
-
-        // Итоговая численность под столбцами
-        int totalY = colStartY + 36 + 6 * 46 + 8;
-        Raylib.DrawTextEx(font, $"Всего воинов (+король): {crusaderTotal}", new Vector2(leftColX, totalY), 18, 1, new Color((byte)255, (byte)185, (byte)150, (byte)255));
-        Raylib.DrawTextEx(font, $"Всего воинов (+султан): {ayyubidTotal}", new Vector2(rightColX, totalY), 18, 1, new Color((byte)165, (byte)245, (byte)185, (byte)255));
-
-        // 3. КНОПКИ ВНИЗУ: «По умолчанию» и «ОК»
-        int btnY = panelY + panelH - 68;
+        int btnY = panelY + panelH - 64;
         Rectangle defaultBtn = new(panelX + panelW / 2f - 235, btnY, 210, 44);
         Rectangle okBtn = new(panelX + panelW / 2f + 25, btnY, 210, 44);
 
@@ -200,16 +158,25 @@ public class ScenarioSetupScreen
         Raylib.DrawRectangleRec(defaultBtn, hoverDefault ? new Color((byte)65, (byte)72, (byte)88, (byte)255) : new Color((byte)45, (byte)50, (byte)62, (byte)255));
         Raylib.DrawRectangleLinesEx(defaultBtn, 1.5f, Color.LightGray);
         Raylib.DrawTextEx(font, "По умолчанию", new Vector2(defaultBtn.X + 42, defaultBtn.Y + 12), 19, 1, Color.White);
+
         Raylib.DrawRectangleRec(okBtn, hoverOk ? new Color((byte)45, (byte)155, (byte)85, (byte)255) : new Color((byte)32, (byte)125, (byte)68, (byte)255));
         Raylib.DrawRectangleLinesEx(okBtn, 1.5f, new Color((byte)120, (byte)245, (byte)160, (byte)255));
         Raylib.DrawTextEx(font, "ОК (Начать бой)", new Vector2(okBtn.X + 34, okBtn.Y + 12), 19, 1, Color.White);
+
         if (leftClick && !_weatherDropdownOpen)
         {
             if (hoverDefault)
             {
                 var defaults = new ScenarioConfig();
-                config.RandomSeed = defaults.RandomSeed; // Возвращает 1177
+                config.RandomSeed = defaults.RandomSeed;
                 config.Weather = defaults.Weather;
+                config.CrusaderMoraleResilience = defaults.CrusaderMoraleResilience;
+                config.AyyubidMoraleResilience = defaults.AyyubidMoraleResilience;
+                config.AmbientTemperatureCelsius = defaults.AmbientTemperatureCelsius;
+                config.CommandDelaySeconds = defaults.CommandDelaySeconds;
+                config.RiverCrossingPenalty = defaults.RiverCrossingPenalty;
+                config.ColumnStretchLength = defaults.ColumnStretchLength;
+
                 foreach (var f in _crusaderFields) f.Setter(config, f.Getter(defaults));
                 foreach (var f in _ayyubidFields) f.Setter(config, f.Getter(defaults));
                 SyncBuffersFromConfig(config);
@@ -226,7 +193,72 @@ public class ScenarioSetupScreen
             CommitAllBuffers(config);
             return 1;
         }
-        // 4. ВЫПАДАЮЩИЙ СПИСОК ПОГОДЫ (слева в верхней строке, рисуем последним чтобы меню было поверх полей)
+        return 0;
+    }
+    private void DrawArmiesTab(Font font, ScenarioConfig config, int panelX, int panelY, int panelW, Vector2 mouse, bool leftClick)
+    {
+        if (_focusedField != null)
+        {
+            int maxLen = _focusedField == _seedField ? 9 : 6;
+            int key = Raylib.GetCharPressed();
+            while (key > 0)
+            {
+                if (key >= '0' && key <= '9' && _focusedField.Buffer.Length < maxLen)
+                {
+                    if (_focusedField.Buffer == "0") _focusedField.Buffer = "";
+                    _focusedField.Buffer += (char)key;
+                    ApplyBufferToConfig(_focusedField, config);
+                }
+                key = Raylib.GetCharPressed();
+            }
+            if (Raylib.IsKeyPressed(KeyboardKey.Backspace) && _focusedField.Buffer.Length > 0)
+            {
+                _focusedField.Buffer = _focusedField.Buffer[..^1];
+                ApplyBufferToConfig(_focusedField, config);
+            }
+        }
+        int topControlsY = panelY + 138;
+        int seedX = panelX + 585;
+        Raylib.DrawTextEx(font, "Seed (сид):", new Vector2(seedX, topControlsY + 8), 19, 1, Color.White);
+        Rectangle seedBox = new(seedX + 115, topControlsY, 135, 36);
+        bool seedFocused = _focusedField == _seedField;
+        bool hoverSeed = Raylib.CheckCollisionPointRec(mouse, seedBox);
+        Raylib.DrawRectangleRec(seedBox, seedFocused ? new Color((byte)48, (byte)55, (byte)72, (byte)255) : new Color((byte)32, (byte)35, (byte)44, (byte)255));
+        Raylib.DrawRectangleLinesEx(seedBox, 1.5f, seedFocused ? Color.Gold : (hoverSeed ? Color.SkyBlue : Color.Gray));
+        string seedDisplay = seedFocused ? $"{_seedField.Buffer}" : _seedField.Buffer;
+        Raylib.DrawTextEx(font, seedDisplay, new Vector2(seedBox.X + 12, seedBox.Y + 8), 18, 1, Color.White);
+        if (leftClick && !_weatherDropdownOpen)
+        {
+            if (hoverSeed) _focusedField = _seedField;
+            else if (seedFocused)
+            {
+                if (string.IsNullOrWhiteSpace(_seedField.Buffer)) _seedField.Buffer = "1177";
+                ApplyBufferToConfig(_seedField, config);
+                _focusedField = null;
+            }
+        }
+        int colStartY = panelY + 194;
+        int leftColX = panelX + 36;
+        int rightColX = panelX + panelW / 2 + 20;
+        Raylib.DrawTextEx(font, "АРМИЯ БАЛДУИНА IV (Крестоносцы)", new Vector2(leftColX, colStartY), 19, 1, new Color((byte)255, (byte)115, (byte)115, (byte)255));
+        Raylib.DrawTextEx(font, "АРМИЯ САЛАДИНА (Айюбиды)", new Vector2(rightColX, colStartY), 19, 1, new Color((byte)115, (byte)235, (byte)155, (byte)255));
+        int crusaderTotal = 1;
+        for (int i = 0; i < _crusaderFields.Count; i++)
+        {
+            int rowY = colStartY + 34 + i * 44;
+            DrawNumericRow(font, _crusaderFields[i], config, leftColX, rowY, mouse, leftClick && !_weatherDropdownOpen);
+            crusaderTotal += _crusaderFields[i].Getter(config);
+        }
+        int ayyubidTotal = 1;
+        for (int i = 0; i < _ayyubidFields.Count; i++)
+        {
+            int rowY = colStartY + 34 + i * 44;
+            DrawNumericRow(font, _ayyubidFields[i], config, rightColX, rowY, mouse, leftClick && !_weatherDropdownOpen);
+            ayyubidTotal += _ayyubidFields[i].Getter(config);
+        }
+        int totalY = colStartY + 34 + 6 * 44 + 8;
+        Raylib.DrawTextEx(font, $"Всего воинов (+король): {crusaderTotal}", new Vector2(leftColX, totalY), 18, 1, new Color((byte)255, (byte)185, (byte)150, (byte)255));
+        Raylib.DrawTextEx(font, $"Всего воинов (+султан): {ayyubidTotal}", new Vector2(rightColX, totalY), 18, 1, new Color((byte)165, (byte)245, (byte)185, (byte)255));
         Raylib.DrawTextEx(font, "Погода:", new Vector2(panelX + 85, topControlsY + 8), 19, 1, Color.White);
         Rectangle weatherBox = new(panelX + 170, topControlsY, 340, 36);
         bool hoverWeather = Raylib.CheckCollisionPointRec(mouse, weatherBox);
@@ -240,18 +272,24 @@ public class ScenarioSetupScreen
         {
             Rectangle optRain = new(weatherBox.X, weatherBox.Y + 38, weatherBox.Width, 34);
             Rectangle optClear = new(weatherBox.X, weatherBox.Y + 72, weatherBox.Width, 34);
-            bool hoverRain = Raylib.CheckCollisionPointRec(mouse, optRain);
-            bool hoverClear = Raylib.CheckCollisionPointRec(mouse, optClear);
-            Raylib.DrawRectangleRec(optRain, hoverRain ? new Color((byte)65, (byte)78, (byte)102, (byte)255) : new Color((byte)32, (byte)36, (byte)46, (byte)255));
+            Raylib.DrawRectangleRec(optRain, Raylib.CheckCollisionPointRec(mouse, optRain) ? new Color((byte)65, (byte)78, (byte)102, (byte)255) : new Color((byte)32, (byte)36, (byte)46, (byte)255));
             Raylib.DrawRectangleLinesEx(optRain, 1f, Color.Gray);
             Raylib.DrawTextEx(font, "Осенний ливень и холод", new Vector2(optRain.X + 14, optRain.Y + 7), 18, 1, Color.White);
-            Raylib.DrawRectangleRec(optClear, hoverClear ? new Color((byte)65, (byte)78, (byte)102, (byte)255) : new Color((byte)32, (byte)36, (byte)46, (byte)255));
+            Raylib.DrawRectangleRec(optClear, Raylib.CheckCollisionPointRec(mouse, optClear) ? new Color((byte)65, (byte)78, (byte)102, (byte)255) : new Color((byte)32, (byte)36, (byte)46, (byte)255));
             Raylib.DrawRectangleLinesEx(optClear, 1f, Color.Gray);
             Raylib.DrawTextEx(font, "Ясно (сухой грунт)", new Vector2(optClear.X + 14, optClear.Y + 7), 18, 1, Color.White);
             if (leftClick)
             {
-                if (hoverRain) config.Weather = WeatherType.AutumnRain;
-                else if (hoverClear) config.Weather = WeatherType.Clear;
+                if (Raylib.CheckCollisionPointRec(mouse, optRain))
+                {
+                    config.Weather = WeatherType.AutumnRain;
+                    config.AmbientTemperatureCelsius = 8.0f;
+                }
+                else if (Raylib.CheckCollisionPointRec(mouse, optClear))
+                {
+                    config.Weather = WeatherType.Clear;
+                    config.AmbientTemperatureCelsius = 24.0f;
+                }
                 _weatherDropdownOpen = false;
             }
         }
@@ -260,7 +298,50 @@ public class ScenarioSetupScreen
             _weatherDropdownOpen = true;
             _focusedField = null;
         }
-        return 0;
+    }
+    private void DrawPhysicsTab(Font font, ScenarioConfig config, int panelX, int panelY, int panelW, Vector2 mouse, bool leftClick, bool leftDown)
+    {
+        int startY = panelY + 146;
+        int leftX = panelX + 55;
+        int trackX = panelX + 430;
+        int trackW = 360;
+        Raylib.DrawTextEx(font, "ТОНКАЯ НАСТРОЙКА МОРАЛИ, КЛИМАТА И ТАКТИЧЕСКИХ ПАРАМЕТРОВ", new Vector2(leftX, startY), 19, 1, Color.SkyBlue);
+        for (int i = 0; i < _physicsSliders.Count; i++)
+        {
+            var slider = _physicsSliders[i];
+            int rowY = startY + 46 + i * 62;
+            Raylib.DrawTextEx(font, slider.Label, new Vector2(leftX, rowY + 4), 18, 1, Color.White);
+            Rectangle trackRect = new(trackX, rowY + 10, trackW, 8);
+            Rectangle hitRect = new(trackX - 10, rowY, trackW + 20, 28);
+            if (leftClick && Raylib.CheckCollisionPointRec(mouse, hitRect))
+                _draggingSlider = slider;
+            if (_draggingSlider == slider && leftDown)
+            {
+                float t = Math.Clamp((mouse.X - trackX) / trackW, 0f, 1f);
+                float newVal = slider.MinValue + t * (slider.MaxValue - slider.MinValue);
+                slider.Setter(config, newVal);
+            }
+            float currentVal = slider.Getter(config);
+            float norm = Math.Clamp((currentVal - slider.MinValue) / (slider.MaxValue - slider.MinValue), 0f, 1f);
+            float knobX = trackX + norm * trackW;
+            Raylib.DrawRectangleRec(trackRect, new Color((byte)55, (byte)62, (byte)78, (byte)255));
+            Raylib.DrawRectangle(trackX, rowY + 10, (int)(norm * trackW), 8, new Color((byte)215, (byte)175, (byte)85, (byte)255));
+            bool active = _draggingSlider == slider || Raylib.CheckCollisionPointRec(mouse, hitRect);
+            Raylib.DrawCircle((int)knobX, rowY + 14, active ? 10f : 8f, active ? Color.Gold : Color.White);
+            string valStr = currentVal.ToString(slider.Format) + slider.Unit;
+            Raylib.DrawTextEx(font, valStr, new Vector2(trackX + trackW + 22, rowY + 4), 18, 1, Color.Gold);
+        }
+    }
+    private static void DrawTabButton(Font font, Rectangle rect, string text, bool isActive, Vector2 mouse)
+    {
+        bool hover = Raylib.CheckCollisionPointRec(mouse, rect);
+        Color bg = isActive
+        ? new Color((byte)52, (byte)62, (byte)82, (byte)255)
+        : (hover ? new Color((byte)40, (byte)46, (byte)60, (byte)255) : new Color((byte)30, (byte)34, (byte)44, (byte)255));
+        Raylib.DrawRectangleRec(rect, bg);
+        Raylib.DrawRectangleLinesEx(rect, isActive ? 2f : 1f, isActive ? Color.Gold : Color.Gray);
+        Vector2 sz = Raylib.MeasureTextEx(font, text, 18, 1);
+        Raylib.DrawTextEx(font, text, new Vector2(rect.X + (rect.Width - sz.X) / 2f, rect.Y + 9), 18, 1, isActive ? Color.Gold : Color.LightGray);
     }
     private void DrawNumericRow(Font font, NumericField field, ScenarioConfig config, int x, int y, Vector2 mouse, bool leftClick)
     {
@@ -284,10 +365,7 @@ public class ScenarioSetupScreen
         Raylib.DrawTextEx(font, "+", new Vector2(plusBtn.X + 9, plusBtn.Y + 6), 18, 1, Color.White);
         if (leftClick)
         {
-            if (hoverInput)
-            {
-                _focusedField = field;
-            }
+            if (hoverInput) _focusedField = field;
             else if (hoverMinus)
             {
                 int val = Math.Max(field.MinValue, field.Getter(config) - field.Step);

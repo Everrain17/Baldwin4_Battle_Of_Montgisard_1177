@@ -26,5 +26,9 @@ public class ScenarioConfig
     public float RiverCrossingPenalty { get; set; } = 0.5f; // Замедление в русле реки (вади)
     // --- Тип погоды на 25 ноября 1177 года ---
     public WeatherType Weather { get; set; } = WeatherType.AutumnRain;
+    // Тонкие параметры морали и климата (вкладка 2 штабного окна)
+    public float CrusaderMoraleResilience { get; set; } = 1.0f;
+    public float AyyubidMoraleResilience { get; set; } = 1.0f;
+    public float AmbientTemperatureCelsius { get; set; } = 8.0f; // +8°C в осенний ливень, +24°C в ясную погоду
 
 }

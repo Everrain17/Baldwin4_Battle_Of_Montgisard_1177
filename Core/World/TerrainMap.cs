@@ -7,9 +7,9 @@ public class TerrainMap
     public enum WaterZone
     {
         DryLand,        // Суша (1.0)
-        RiverBankSlope, // Вход и выход с реки — влажный береговой склон (0.85)
-        StoneFord,      // Утоптанный брод на караванной дороге (0.72)
-        DeepRiver       // Глубокое вязкое русло (0.45)
+        RiverBankSlope, // Вход и выход с реки — влажный береговой склон
+        StoneFord,      // Утоптанный брод на караванной дороге
+        DeepRiver       // Глубокое вязкое русло
     }
 
     public const float BaseVisionRadius = 180f;
@@ -108,14 +108,17 @@ public class TerrainMap
         bool isRain = _config.Weather == WeatherType.AutumnRain;
         float mudMult = isRain ? 0.90f : 1.0f; // Размокший грунт на равнине
 
+        // Масштаб скорости переправы относительно базового значения RiverCrossingPenalty = 0.45f
+        float crossingScale = _config.RiverCrossingPenalty / 0.45f;
+
         switch (GetWaterZone(pos))
         {
             case WaterZone.DeepRiver:
-                return isRain ? 0.34f : 0.45f; // В ливень уровень воды выше и течение сильнее
+                return Math.Clamp((isRain ? 0.34f : 0.45f) * crossingScale, 0.08f, 1.0f);
             case WaterZone.StoneFord:
-                return isRain ? 0.58f : 0.72f; // Размытый брод
+                return Math.Clamp((isRain ? 0.58f : 0.72f) * crossingScale, 0.12f, 1.0f);
             case WaterZone.RiverBankSlope:
-                return isRain ? 0.70f : 0.85f; // Скользкие глинистые берега
+                return Math.Clamp((isRain ? 0.70f : 0.85f) * crossingScale, 0.15f, 1.0f);
         }
 
         float elevation = GetElevation(pos);

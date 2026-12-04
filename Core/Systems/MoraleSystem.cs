@@ -12,7 +12,7 @@ public class MoraleSystem
     private readonly List<Agent> _cryBuffer = new(256);
 
     public void Update(List<Agent> agents, Agent baldwin, Agent saladin,
-        SpatialGrid grid, List<BattleEvent> events, float dt)
+        SpatialGrid grid, List<BattleEvent> events, ScenarioConfig config, float dt)
     {
         bool baldwinAlive = baldwin.IsAlive;
         bool saladinAlive = saladin.IsAlive;
@@ -99,7 +99,12 @@ public class MoraleSystem
                     panicLoss *= agent.Type == UnitType.SaladinBodyguard ? 0.05f : 0.35f;
                 }
 
-                agent.CurrentMorale -= panicLoss * agent.Stats.PanicResistance;
+                float factionResilience = agent.Faction == Faction.Crusaders
+                    ? MathF.Max(0.1f, config.CrusaderMoraleResilience)
+                    : MathF.Max(0.1f, config.AyyubidMoraleResilience);
+
+                agent.CurrentMorale -= (panicLoss * agent.Stats.PanicResistance) / factionResilience;
+
 
                 if (agent.Type == UnitType.Saladin)
                 {

@@ -12,7 +12,6 @@ public class BattleSimulation
     public BattleOutcome Outcome { get; private set; } = BattleOutcome.InProgress;
     public float ElapsedTime { get; private set; }
 
-    public bool IsHeadless { get; set; } = false;
     private readonly SpatialGrid _grid = new(35f);
     private readonly VisionSystem _visionSystem = new();
     private readonly MoraleSystem _moraleSystem = new();
@@ -49,14 +48,13 @@ public class BattleSimulation
         // 2. Единый многопоточный проход сенсоров и тумана войны по всем ядрам CPU
         _visionSystem.Update(Agents, Saladin, _grid, Terrain);
 
-
         // 3. Многопоточный расчёт морали, движения (с двойной буферизацией) и стихии
-        _moraleSystem.Update(Agents, Baldwin, Saladin, _grid, FrameEvents, dt);
+        _moraleSystem.Update(Agents, Baldwin, Saladin, _grid, FrameEvents, Config, dt);
         _movementSystem.Update(Agents, Baldwin, Saladin, _grid, Terrain, ElapsedTime, dt);
         _hazardSystem.Update(Agents, Terrain, Config, ElapsedTime, dt);
 
         // 4. Детерминированный ближний бой
-        _combatSystem.Update(Agents, _grid, FrameEvents, dt);
+        _combatSystem.Update(Agents, _grid, FrameEvents, Config, dt);
 
         // 5. Обновляем статус исхода (включая прибытие к вратам Рамлы)
         EvaluateOutcome();
