@@ -50,7 +50,7 @@ public class BattleSimulation
 
         // 3. Многопоточный расчёт морали, движения (с двойной буферизацией) и стихии
         _moraleSystem.Update(Agents, Baldwin, Saladin, _grid, FrameEvents, Config, dt);
-        _movementSystem.Update(Agents, Baldwin, Saladin, _grid, Terrain, ElapsedTime, dt);
+        _movementSystem.Update(Agents, Baldwin, Saladin, _grid, Terrain, Config, ElapsedTime, dt);
         _hazardSystem.Update(Agents, Terrain, Config, ElapsedTime, dt);
 
         // 4. Детерминированный ближний бой

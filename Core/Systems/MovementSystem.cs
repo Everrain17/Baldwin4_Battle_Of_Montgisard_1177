@@ -8,7 +8,8 @@ public class MovementSystem
     private readonly ThreadLocal<List<Agent>> _threadChargeBuffer = new(() => new List<Agent>(32));
 
     public void Update(List<Agent> agents, Agent baldwin, Agent saladin,
-        SpatialGrid grid, TerrainMap terrain, float elapsedTime, float dt)
+        SpatialGrid grid, TerrainMap terrain, ScenarioConfig config, float elapsedTime, float dt)
+
     {
         bool isCrusaderVictory = saladin.IsRouting || !saladin.IsAlive;
         bool isAyyubidVictory = !baldwin.IsAlive || baldwin.IsRouting;
@@ -52,8 +53,9 @@ public class MovementSystem
                     {
                         agent.IsAlerted = true;
                         agent.LastKnownEnemyPos = agent.CachedAlertPos;
-                        agent.ReactionTimer = 1.4f;
+                        agent.ReactionTimer = config.CommandDelaySeconds; // Было 1.4f — теперь управляется ползунком!
                     }
+
                 }
                 else if (nearestEnemy != null)
                 {
